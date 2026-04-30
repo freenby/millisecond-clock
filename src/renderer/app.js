@@ -30,6 +30,9 @@ function updateTime() {
   document.querySelector('.time-sub').textContent = `.${sub}`;
 }
 
+// Store interval ID for cleanup
+let timeIntervalId = null;
+
 // Theme application
 function applyTheme(theme) {
   const body = document.body;
@@ -41,8 +44,7 @@ function applyTheme(theme) {
     // Custom theme - use inline styles
     body.style.background = theme.customBg || '#0d0d0d';
     body.style.setProperty('--font-color', theme.customFont || '#ffffff');
-    body.style.setProperty('--font-color-sub',
-      theme.customFont ? `${theme.customFont}99` : 'rgba(255, 255, 255, 0.6)');
+    body.style.setProperty('--font-color-sub', getSubColor(theme.customFont));
   } else {
     // Preset theme
     body.classList.add(`theme-${theme.preset}`);
@@ -50,30 +52,53 @@ function applyTheme(theme) {
   }
 }
 
+// Handle both hex and rgb formats for sub-color opacity
+function getSubColor(color) {
+  if (!color) {
+    return 'rgba(255, 255, 255, 0.6)';
+  }
+  // If hex color, append opacity
+  if (color.startsWith('#')) {
+    return color + '99';
+  }
+  // If rgb/rgba, convert to rgba with 0.6 opacity
+  if (color.startsWith('rgb')) {
+    const match = color.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+    if (match) {
+      return `rgba(${match[1]}, ${match[2]}, ${match[3]}, 0.6)`;
+    }
+  }
+  // Fallback
+  return 'rgba(255, 255, 255, 0.6)';
+}
+
 // Initialize
 async function init() {
-  // Load saved theme
-  const theme = await window.electronAPI.getTheme();
-  applyTheme(theme);
+  try {
+    // Load saved theme
+    const theme = await window.electronAPI.getTheme();
+    applyTheme(theme);
 
-  // Load TTS config for button state
-  const ttsConfig = await window.electronAPI.getTTSConfig();
-  document.getElementById('btn-tts').classList.toggle('active', ttsConfig.enabled);
+    // Load TTS config for button state
+    const ttsConfig = await window.electronAPI.getTTSConfig();
+    document.getElementById('btn-tts').classList.toggle('active', ttsConfig.enabled);
 
-  // Load window state for always on top
-  const windowState = await window.electronAPI.getWindowState();
-  document.getElementById('btn-top').classList.toggle('active', windowState.isAlwaysOnTop);
+    // Load window state for always on top
+    const windowState = await window.electronAPI.getWindowState();
+    document.getElementById('btn-top').classList.toggle('active', windowState.isAlwaysOnTop);
 
-  // Start time update loop (10ms interval for centisecond precision)
-  updateTime();
-  setInterval(updateTime, 10);
+    // Start time update loop (10ms interval for centisecond precision)
+    updateTime();
+    timeIntervalId = setInterval(updateTime, 10);
 
-  // Initial font size
-  updateFontSize();
+    // Initial font size
+    updateFontSize();
 
-  // Listen for window resize
-  window.addEventListener('resize', updateFontSize);
-  const cleanupResize = window.electronAPI.onWindowResize((event, bounds) => updateFontSize());
+    // Listen for window resize
+    window.addEventListener('resize', updateFontSize);
+  } catch (error) {
+    console.error('Initialization error:', error);
+  }
 }
 
 // Button handlers
