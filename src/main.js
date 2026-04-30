@@ -59,13 +59,23 @@ ipcMain.handle('get-window-state', () => storage.getWindowState());
 ipcMain.on('set-window-state', (event, state) => storage.setWindowState(state));
 
 ipcMain.handle('get-theme', () => storage.getTheme());
-ipcMain.on('set-theme', (event, theme) => storage.setTheme(theme));
+ipcMain.on('set-theme', (event, theme) => {
+  storage.setTheme(theme);
+  // Immediately notify main window of theme change
+  if (mainWindow) {
+    mainWindow.webContents.send('theme-updated', theme);
+  }
+});
 
 ipcMain.handle('get-tts-config', () => storage.getTTSConfig());
 ipcMain.on('set-tts-config', (event, config) => storage.setTTSConfig(config));
 
 ipcMain.on('set-always-on-top', (event, value) => {
   if (mainWindow) mainWindow.setAlwaysOnTop(value);
+});
+
+ipcMain.on('close-window', () => {
+  if (mainWindow) mainWindow.close();
 });
 
 ipcMain.on('speak', (event, text) => {

@@ -132,6 +132,11 @@ document.getElementById('btn-settings').addEventListener('click', () => {
   window.electronAPI.openSettings();
 });
 
+// Close button
+document.getElementById('btn-close').addEventListener('click', () => {
+  window.electronAPI.closeWindow();
+});
+
 // Listen for theme updates from settings window
 window.electronAPI.onThemeUpdate((event, theme) => {
   applyTheme(theme);

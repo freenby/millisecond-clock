@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Window controls
   setAlwaysOnTop: (value) => ipcRenderer.send('set-always-on-top', value),
+  closeWindow: () => ipcRenderer.send('close-window'),
   openSettings: () => ipcRenderer.send('open-settings'),
   closeSettings: () => ipcRenderer.send('close-settings'),
 
