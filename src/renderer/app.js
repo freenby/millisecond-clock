@@ -54,7 +54,8 @@ function applyTheme(theme) {
   } else {
     // Preset theme - use CSS class
     body.classList.add(`theme-${theme.preset || 'dark'}`);
-    body.style.background = '';
+    // Don't set inline background - let CSS variable handle it via theme class
+    body.style.removeProperty('background');
     body.style.removeProperty('--bg-color');
     body.style.removeProperty('--font-color');
     body.style.removeProperty('--font-color-sub');

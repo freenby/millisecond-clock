@@ -61,7 +61,6 @@ ipcMain.on('set-window-state', (event, state) => storage.setWindowState(state));
 ipcMain.handle('get-theme', () => storage.getTheme());
 ipcMain.on('set-theme', (event, theme) => {
   storage.setTheme(theme);
-  // Immediately notify main window of theme change
   if (mainWindow) {
     mainWindow.webContents.send('theme-updated', theme);
   }
@@ -155,17 +154,4 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   app.quit();
-});
-
-app.on('before-quit', () => {
-  if (mainWindow) {
-    const bounds = mainWindow.getBounds();
-    storage.setWindowState({
-      width: bounds.width,
-      height: bounds.height,
-      x: bounds.x,
-      y: bounds.y,
-      isAlwaysOnTop: mainWindow.isAlwaysOnTop()
-    });
-  }
 });
