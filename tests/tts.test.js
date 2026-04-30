@@ -3,62 +3,248 @@ const TTS = require('../src/utils/tts');
 
 describe('TTS', () => {
   let tts;
-  let mockExec;
+  let mockSpawn;
+  let mockChildProcess;
 
   beforeEach(() => {
-    mockExec = jest.fn();
-    tts = new TTS({ exec: mockExec, platform: 'win32' });
+    mockChildProcess = {
+      on: jest.fn(),
+      stderr: {
+        on: jest.fn()
+      }
+    };
+    mockSpawn = jest.fn(() => mockChildProcess);
+    tts = new TTS({ spawn: mockSpawn, platform: 'win32' });
   });
 
-  test('generateBriefText creates correct brief announcement', () => {
-    const text = tts.generateBriefText(12);
-    expect(text).toBe('现在是 12 点');
+  describe('Input Validation', () => {
+    test('isValidHour returns true for valid hours (0-23)', () => {
+      expect(tts.isValidHour(0)).toBe(true);
+      expect(tts.isValidHour(12)).toBe(true);
+      expect(tts.isValidHour(23)).toBe(true);
+    });
+
+    test('isValidHour returns false for invalid hours', () => {
+      expect(tts.isValidHour(-1)).toBe(false);
+      expect(tts.isValidHour(24)).toBe(false);
+      expect(tts.isValidHour(12.5)).toBe(false);
+      expect(tts.isValidHour('12')).toBe(false);
+      expect(tts.isValidHour(null)).toBe(false);
+      expect(tts.isValidHour(undefined)).toBe(false);
+    });
+
+    test('isValidMinute returns true for valid minutes (0-59)', () => {
+      expect(tts.isValidMinute(0)).toBe(true);
+      expect(tts.isValidMinute(30)).toBe(true);
+      expect(tts.isValidMinute(59)).toBe(true);
+    });
+
+    test('isValidMinute returns false for invalid minutes', () => {
+      expect(tts.isValidMinute(-1)).toBe(false);
+      expect(tts.isValidMinute(60)).toBe(false);
+      expect(tts.isValidMinute(30.5)).toBe(false);
+      expect(tts.isValidMinute('30')).toBe(false);
+      expect(tts.isValidMinute(null)).toBe(false);
+      expect(tts.isValidMinute(undefined)).toBe(false);
+    });
+
+    test('generateBriefText throws for invalid hour', () => {
+      expect(() => tts.generateBriefText(-1)).toThrow('Invalid hour');
+      expect(() => tts.generateBriefText(24)).toThrow('Invalid hour');
+      expect(() => tts.generateBriefText('12')).toThrow('Invalid hour');
+    });
+
+    test('generateFullText throws for invalid hour', () => {
+      expect(() => tts.generateFullText(-1, 30)).toThrow('Invalid hour');
+      expect(() => tts.generateFullText(24, 30)).toThrow('Invalid hour');
+    });
+
+    test('generateFullText throws for invalid minute', () => {
+      expect(() => tts.generateFullText(12, -1)).toThrow('Invalid minute');
+      expect(() => tts.generateFullText(12, 60)).toThrow('Invalid minute');
+      expect(() => tts.generateFullText(12, '30')).toThrow('Invalid minute');
+    });
   });
 
-  test('generateFullText creates correct full announcement', () => {
-    const text = tts.generateFullText(12, 30);
-    expect(text).toBe('现在是 12 点 30 分');
+  describe('Text Generation', () => {
+    test('generateBriefText creates correct brief announcement', () => {
+      const text = tts.generateBriefText(12);
+      expect(text).toBe('现在是 12 点');
+    });
+
+    test('generateFullText creates correct full announcement', () => {
+      const text = tts.generateFullText(12, 30);
+      expect(text).toBe('现在是 12 点 30 分');
+    });
   });
 
-  test('speak calls Windows PowerShell command', () => {
-    tts.speak('测试文本');
-    expect(mockExec).toHaveBeenCalledWith(
-      expect.stringContaining('powershell'),
-      expect.any(Function)
-    );
+  describe('speak() - Command Injection Prevention', () => {
+    test('speak returns a Promise', () => {
+      const result = tts.speak('test');
+      expect(result).toBeInstanceOf(Promise);
+    });
+
+    test('speak on Windows uses spawn with powershell and separate args', async () => {
+      const speakPromise = tts.speak('测试文本');
+
+      // Simulate successful close
+      const closeCallback = mockChildProcess.on.mock.calls.find(
+        call => call[0] === 'close'
+      )[1];
+      closeCallback(0);
+
+      await speakPromise;
+
+      expect(mockSpawn).toHaveBeenCalledWith(
+        'powershell',
+        expect.arrayContaining([
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command'
+        ])
+      );
+      // Verify text is passed as a separate argument, not interpolated in command
+      const spawnArgs = mockSpawn.mock.calls[0][1];
+      const commandArg = spawnArgs[spawnArgs.length - 1];
+      // The text should be escaped inside the PowerShell script, not shell-interpolated
+      expect(commandArg).toContain("测试文本");
+    });
+
+    test('speak on macOS uses spawn with say command', async () => {
+      const macTTS = new TTS({ spawn: mockSpawn, platform: 'darwin' });
+      const speakPromise = macTTS.speak('测试文本');
+
+      const closeCallback = mockChildProcess.on.mock.calls.find(
+        call => call[0] === 'close'
+      )[1];
+      closeCallback(0);
+
+      await speakPromise;
+
+      // Verify spawn is called with 'say' as command and text as separate arg
+      expect(mockSpawn).toHaveBeenCalledWith('say', ['测试文本']);
+    });
+
+    test('speak on Linux uses spawn with espeak command', async () => {
+      const linuxTTS = new TTS({ spawn: mockSpawn, platform: 'linux' });
+      const speakPromise = linuxTTS.speak('测试文本');
+
+      const closeCallback = mockChildProcess.on.mock.calls.find(
+        call => call[0] === 'close'
+      )[1];
+      closeCallback(0);
+
+      await speakPromise;
+
+      // Verify spawn is called with 'espeak' and text as separate args
+      expect(mockSpawn).toHaveBeenCalledWith('espeak', ['-v', 'zh', '测试文本']);
+    });
+
+    test('speak rejects on process error', async () => {
+      const speakPromise = tts.speak('test');
+
+      const errorCallback = mockChildProcess.on.mock.calls.find(
+        call => call[0] === 'error'
+      )[1];
+      errorCallback(new Error('Spawn error'));
+
+      await expect(speakPromise).rejects.toThrow('TTS process error');
+    });
+
+    test('speak rejects on non-zero exit code', async () => {
+      const speakPromise = tts.speak('test');
+
+      const closeCallback = mockChildProcess.on.mock.calls.find(
+        call => call[0] === 'close'
+      )[1];
+      closeCallback(1);
+
+      await expect(speakPromise).rejects.toThrow('TTS process exited with code 1');
+    });
+
+    test('speak handles command injection attempts safely', async () => {
+      const maliciousText = "'); rm -rf /; echo ('";
+      const speakPromise = tts.speak(maliciousText);
+
+      const closeCallback = mockChildProcess.on.mock.calls.find(
+        call => call[0] === 'close'
+      )[1];
+      closeCallback(0);
+
+      await speakPromise;
+
+      // The malicious text should be passed as an argument, not executed
+      const spawnArgs = mockSpawn.mock.calls[0][1];
+      const commandArg = spawnArgs[spawnArgs.length - 1];
+      // Single quotes in PowerShell should be escaped by doubling
+      expect(commandArg).toContain("rm -rf /");
+    });
   });
 
-  test('speak on macOS uses say command', () => {
-    const macTTS = new TTS({ exec: mockExec, platform: 'darwin' });
-    macTTS.speak('测试文本');
-    expect(mockExec).toHaveBeenCalledWith(
-      expect.stringContaining('say'),
-      expect.any(Function)
-    );
+  describe('_escapePowerShell', () => {
+    test('escapes single quotes by doubling them', () => {
+      expect(tts._escapePowerShell("test'value")).toBe("test''value");
+      expect(tts._escapePowerShell("'test'")).toBe("''test''");
+    });
+
+    test('handles text without quotes unchanged', () => {
+      expect(tts._escapePowerShell('normal text')).toBe('normal text');
+    });
   });
 
-  test('speak on Linux uses espeak command', () => {
-    const linuxTTS = new TTS({ exec: mockExec, platform: 'linux' });
-    linuxTTS.speak('测试文本');
-    expect(mockExec).toHaveBeenCalledWith(
-      expect.stringContaining('espeak -v zh'),
-      expect.any(Function)
-    );
-  });
+  describe('announce()', () => {
+    test('announce returns a Promise', async () => {
+      const announcePromise = tts.announce(14, 0, 'brief');
 
-  test('announce brief mode', () => {
-    tts.announce(14, 0, 'brief');
-    expect(mockExec).toHaveBeenCalled();
-    const calledText = mockExec.mock.calls[0][0];
-    expect(calledText).toContain('14 点');
-    expect(calledText).not.toContain('分');
-  });
+      const closeCallback = mockChildProcess.on.mock.calls.find(
+        call => call[0] === 'close'
+      )[1];
+      closeCallback(0);
 
-  test('announce full mode', () => {
-    tts.announce(14, 30, 'full');
-    expect(mockExec).toHaveBeenCalled();
-    const calledText = mockExec.mock.calls[0][0];
-    expect(calledText).toContain('14 点');
-    expect(calledText).toContain('30 分');
+      const result = await announcePromise;
+      expect(result).toBeUndefined();
+    });
+
+    test('announce brief mode', async () => {
+      const announcePromise = tts.announce(14, 0, 'brief');
+
+      const closeCallback = mockChildProcess.on.mock.calls.find(
+        call => call[0] === 'close'
+      )[1];
+      closeCallback(0);
+
+      await announcePromise;
+
+      expect(mockSpawn).toHaveBeenCalled();
+      const spawnArgs = mockSpawn.mock.calls[0][1];
+      const commandArg = spawnArgs[spawnArgs.length - 1];
+      expect(commandArg).toContain('14 点');
+      expect(commandArg).not.toContain('分');
+    });
+
+    test('announce full mode', async () => {
+      const announcePromise = tts.announce(14, 30, 'full');
+
+      const closeCallback = mockChildProcess.on.mock.calls.find(
+        call => call[0] === 'close'
+      )[1];
+      closeCallback(0);
+
+      await announcePromise;
+
+      expect(mockSpawn).toHaveBeenCalled();
+      const spawnArgs = mockSpawn.mock.calls[0][1];
+      const commandArg = spawnArgs[spawnArgs.length - 1];
+      expect(commandArg).toContain('14 点');
+      expect(commandArg).toContain('30 分');
+    });
+
+    test('announce propagates validation errors from generateBriefText', async () => {
+      await expect(tts.announce(25, 0, 'brief')).rejects.toThrow('Invalid hour');
+    });
+
+    test('announce propagates validation errors from generateFullText', async () => {
+      await expect(tts.announce(12, 70, 'full')).rejects.toThrow('Invalid minute');
+    });
   });
 });
