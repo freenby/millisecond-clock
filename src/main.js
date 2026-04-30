@@ -104,7 +104,8 @@ ipcMain.on('close-settings', () => {
   if (settingsWindow) settingsWindow.close();
 });
 
-// Hour check interval for TTS
+let hasAnnouncedThisHour = false;
+
 function startHourCheck() {
   setInterval(() => {
     const now = new Date();
@@ -112,7 +113,16 @@ function startHourCheck() {
     const currentMinute = now.getMinutes();
     const currentSecond = now.getSeconds();
 
-    if (currentMinute === 0 && currentSecond === 0 && currentHour !== lastHour) {
+    // Reset announcement flag when minute changes from 0
+    if (currentMinute !== 0) {
+      hasAnnouncedThisHour = false;
+      lastHour = currentHour;
+      return;
+    }
+
+    // Announce once per hour at minute 0 (tolerance for second timing)
+    if (currentMinute === 0 && !hasAnnouncedThisHour && currentHour !== lastHour) {
+      hasAnnouncedThisHour = true;
       lastHour = currentHour;
       const ttsConfig = storage.getTTSConfig();
 

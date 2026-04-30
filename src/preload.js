@@ -21,7 +21,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
   closeSettings: () => ipcRenderer.send('close-settings'),
 
   // Events
-  onWindowResize: (callback) => ipcRenderer.on('window-resize', callback),
-  onHourChange: (callback) => ipcRenderer.on('hour-change', callback),
-  onThemeUpdate: (callback) => ipcRenderer.on('theme-updated', callback)
+  onWindowResize: (callback) => {
+    const handler = (event, data) => callback(data);
+    ipcRenderer.on('window-resize', handler);
+    return () => ipcRenderer.removeListener('window-resize', handler);
+  },
+  onHourChange: (callback) => {
+    const handler = (event, data) => callback(data);
+    ipcRenderer.on('hour-change', handler);
+    return () => ipcRenderer.removeListener('hour-change', handler);
+  },
+  onThemeUpdate: (callback) => {
+    const handler = (event, data) => callback(data);
+    ipcRenderer.on('theme-updated', handler);
+    return () => ipcRenderer.removeListener('theme-updated', handler);
+  }
 });
