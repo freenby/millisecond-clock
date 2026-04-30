@@ -1,0 +1,116 @@
+// src/renderer/app.js
+
+// Time formatting (inline for renderer)
+function formatTime(date) {
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  const seconds = String(date.getSeconds()).padStart(2, '0');
+  const centiseconds = String(Math.floor(date.getMilliseconds() / 10)).padStart(2, '0');
+  return { main: `${hours}:${minutes}:${seconds}`, sub: centiseconds };
+}
+
+// Font scaling based on window width
+function updateFontSize() {
+  const width = window.innerWidth;
+
+  // Scale font based on width (base: 500px -> 48px)
+  const mainFontSize = Math.max(24, Math.min(96, width * 0.096));
+  const subFontSize = Math.max(16, Math.min(64, mainFontSize * 0.67));
+
+  document.querySelector('.time-main').style.fontSize = `${mainFontSize}px`;
+  document.querySelector('.time-sub').style.fontSize = `${subFontSize}px`;
+}
+
+// Update time display
+function updateTime() {
+  const now = new Date();
+  const { main, sub } = formatTime(now);
+
+  document.querySelector('.time-main').textContent = main;
+  document.querySelector('.time-sub').textContent = `.${sub}`;
+}
+
+// Theme application
+function applyTheme(theme) {
+  const body = document.body;
+
+  // Remove all theme classes
+  body.classList.remove('theme-dark', 'theme-green', 'theme-light', 'theme-gradient');
+
+  if (theme.customBg || theme.customFont) {
+    // Custom theme - use inline styles
+    body.style.background = theme.customBg || '#0d0d0d';
+    body.style.setProperty('--font-color', theme.customFont || '#ffffff');
+    body.style.setProperty('--font-color-sub',
+      theme.customFont ? `${theme.customFont}99` : 'rgba(255, 255, 255, 0.6)');
+  } else {
+    // Preset theme
+    body.classList.add(`theme-${theme.preset}`);
+    body.style.background = '';
+  }
+}
+
+// Initialize
+async function init() {
+  // Load saved theme
+  const theme = await window.electronAPI.getTheme();
+  applyTheme(theme);
+
+  // Load TTS config for button state
+  const ttsConfig = await window.electronAPI.getTTSConfig();
+  document.getElementById('btn-tts').classList.toggle('active', ttsConfig.enabled);
+
+  // Load window state for always on top
+  const windowState = await window.electronAPI.getWindowState();
+  document.getElementById('btn-top').classList.toggle('active', windowState.isAlwaysOnTop);
+
+  // Start time update loop (10ms interval for centisecond precision)
+  updateTime();
+  setInterval(updateTime, 10);
+
+  // Initial font size
+  updateFontSize();
+
+  // Listen for window resize
+  window.addEventListener('resize', updateFontSize);
+  const cleanupResize = window.electronAPI.onWindowResize((event, bounds) => updateFontSize());
+}
+
+// Button handlers
+document.getElementById('btn-top').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-top');
+  const isActive = btn.classList.toggle('active');
+  window.electronAPI.setAlwaysOnTop(isActive);
+});
+
+document.getElementById('btn-tts').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-tts');
+  const isActive = btn.classList.toggle('active');
+  const config = await window.electronAPI.getTTSConfig();
+  config.enabled = isActive;
+  window.electronAPI.setTTSConfig(config);
+});
+
+document.getElementById('btn-color').addEventListener('click', async () => {
+  // Quick theme toggle between presets
+  const presets = ['dark', 'green', 'light', 'gradient'];
+  const currentTheme = await window.electronAPI.getTheme();
+  const current = currentTheme.preset || 'dark';
+  const nextIndex = (presets.indexOf(current) + 1) % presets.length;
+  const next = presets[nextIndex];
+
+  applyTheme({ preset: next });
+  window.electronAPI.setTheme({ preset: next, customBg: null, customFont: null });
+});
+
+document.getElementById('btn-settings').addEventListener('click', () => {
+  window.electronAPI.openSettings();
+});
+
+// Listen for theme updates from settings window
+window.electronAPI.onThemeUpdate((event, theme) => {
+  applyTheme(theme);
+});
+
+// Start app
+init();
