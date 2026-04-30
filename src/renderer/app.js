@@ -138,7 +138,7 @@ document.getElementById('btn-close').addEventListener('click', () => {
 });
 
 // Listen for theme updates from settings window
-window.electronAPI.onThemeUpdate((event, theme) => {
+window.electronAPI.onThemeUpdate((theme) => {
   applyTheme(theme);
 });
 
