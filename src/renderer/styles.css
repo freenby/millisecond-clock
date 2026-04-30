@@ -11,12 +11,7 @@
 
 /* Theme presets */
 .theme-dark {
-  --bg-color: #0d0d0d;
-  --font-color: #ffffff;
-  --font-color-sub: rgba(255, 255, 255, 0.6);
-  --btn-bg: #222222;
-  --btn-border: #444444;
-  --btn-color: #ffffff;
+  /* Uses :root defaults - no override needed */
 }
 
 .theme-green {
@@ -41,9 +36,10 @@
   --bg-color: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   --font-color: #ffffff;
   --font-color-sub: rgba(255, 255, 255, 0.6);
-  --btn-bg: rgba(255, 255, 255, 0.2);
+  --btn-bg: rgba(102, 126, 234, 0.3);
   --btn-border: rgba(255, 255, 255, 0.3);
   --btn-color: #ffffff;
+  --btn-active-bg: rgba(102, 126, 234, 0.5);
 }
 
 /* Base styles */
@@ -51,7 +47,6 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  user-select: none;
 }
 
 body {
@@ -80,6 +75,7 @@ body {
   right: 0;
   height: 20px;
   -webkit-app-region: drag;
+  user-select: none;
 }
 
 /* Time display */
@@ -117,6 +113,12 @@ body {
   cursor: pointer;
   transition: background 0.2s;
   -webkit-app-region: no-drag;
+  user-select: none;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--font-color);
+  outline-offset: 2px;
 }
 
 .btn:hover {
