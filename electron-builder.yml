@@ -9,15 +9,9 @@ files:
 win:
   icon: assets/icon.png
   target:
-    - nsis
     - portable
-mac:
-  icon: assets/icon.png
-  target:
-    - dmg
-    - zip
-linux:
-  icon: assets/icon.png
-  target:
-    - AppImage
-    - deb
+  signingHashAlgorithms:
+    - sha256
+  sign: null
+portable:
+  artifactName: ${productName}-${version}-Portable.exe

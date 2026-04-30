@@ -21,6 +21,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openSettings: () => ipcRenderer.send('open-settings'),
   closeSettings: () => ipcRenderer.send('close-settings'),
 
+  // Context menu
+  showContextMenu: (x, y) => ipcRenderer.send('show-context-menu', { x, y }),
+
   // Events
   onWindowResize: (callback) => {
     const handler = (event, data) => callback(data);
@@ -36,5 +39,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     const handler = (event, data) => callback(data);
     ipcRenderer.on('theme-updated', handler);
     return () => ipcRenderer.removeListener('theme-updated', handler);
+  },
+  onStateUpdate: (callback) => {
+    const handler = (event, data) => callback(data);
+    ipcRenderer.on('state-updated', handler);
+    return () => ipcRenderer.removeListener('state-updated', handler);
   }
 });

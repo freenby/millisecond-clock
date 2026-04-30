@@ -65,6 +65,7 @@ body {
   align-items: center;
   justify-content: center;
   position: relative;
+  cursor: default;
 }
 
 /* Drag region for window movement */
@@ -121,44 +122,13 @@ body {
 
 .time-main {
   font-size: 48px;
-  letter-spacing: 2px;
+  /* Removed letter-spacing to prevent visual jitter */
+  font-variant-numeric: tabular-nums;
 }
 
 .time-sub {
   font-size: 32px;
   color: var(--font-color-sub);
   margin-left: 2px;
-}
-
-/* Control buttons */
-.controls {
-  display: flex;
-  gap: 10px;
-  margin-top: 15px;
-}
-
-.btn {
-  padding: 6px 14px;
-  border: 1px solid var(--btn-border);
-  border-radius: 4px;
-  background: var(--btn-bg);
-  color: var(--btn-color);
-  font-size: 12px;
-  cursor: pointer;
-  transition: background 0.2s;
-  -webkit-app-region: no-drag;
-  user-select: none;
-}
-
-.btn:focus-visible {
-  outline: 2px solid var(--font-color);
-  outline-offset: 2px;
-}
-
-.btn:hover {
-  background: var(--btn-active-bg);
-}
-
-.btn.active {
-  background: var(--btn-border);
+  font-variant-numeric: tabular-nums;
 }

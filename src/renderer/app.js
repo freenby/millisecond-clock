@@ -12,10 +12,13 @@ function formatTime(date) {
 // Font scaling based on window width
 function updateFontSize() {
   const width = window.innerWidth;
+  const height = window.innerHeight;
 
-  // Scale font based on width (base: 500px -> 48px)
-  const mainFontSize = Math.max(24, Math.min(96, width * 0.096));
-  const subFontSize = Math.max(16, Math.min(64, mainFontSize * 0.67));
+  // Scale font based on smaller dimension (base: 500px -> 48px)
+  // Increased scaling factor to make clock larger relative to window
+  const baseSize = Math.min(width, height);
+  const mainFontSize = Math.max(32, Math.min(120, baseSize * 0.6));
+  const subFontSize = Math.max(20, Math.min(80, mainFontSize * 0.5));
 
   document.querySelector('.time-main').style.fontSize = `${mainFontSize}px`;
   document.querySelector('.time-sub').style.fontSize = `${subFontSize}px`;
@@ -103,14 +106,6 @@ async function init() {
     const theme = await window.electronAPI.getTheme();
     applyTheme(theme);
 
-    // Load TTS config for button state
-    const ttsConfig = await window.electronAPI.getTTSConfig();
-    document.getElementById('btn-tts').classList.toggle('active', ttsConfig.enabled);
-
-    // Load window state for always on top
-    const windowState = await window.electronAPI.getWindowState();
-    document.getElementById('btn-top').classList.toggle('active', windowState.isAlwaysOnTop);
-
     // Start time update loop (10ms interval for centisecond precision)
     updateTime();
     timeIntervalId = setInterval(updateTime, 10);
@@ -125,35 +120,23 @@ async function init() {
   }
 }
 
-// Button handlers
-document.getElementById('btn-top').addEventListener('click', async () => {
-  const btn = document.getElementById('btn-top');
-  const isActive = btn.classList.toggle('active');
-  window.electronAPI.setAlwaysOnTop(isActive);
+// Context menu - use native Electron menu
+const clockContainer = document.querySelector('.clock-container');
+
+clockContainer.addEventListener('contextmenu', (e) => {
+  // Don't show menu if clicking on close button
+  if (e.target.closest('.btn-close')) return;
+
+  e.preventDefault();
+
+  // Show native context menu at click position
+  window.electronAPI.showContextMenu(e.clientX, e.clientY);
 });
 
-document.getElementById('btn-tts').addEventListener('click', async () => {
-  const btn = document.getElementById('btn-tts');
-  const isActive = btn.classList.toggle('active');
-  const config = await window.electronAPI.getTTSConfig();
-  config.enabled = isActive;
-  window.electronAPI.setTTSConfig(config);
-});
-
-document.getElementById('btn-color').addEventListener('click', async () => {
-  // Quick theme toggle between presets
-  const presets = ['dark', 'green', 'light', 'gradient'];
-  const currentTheme = await window.electronAPI.getTheme();
-  const current = currentTheme.preset || 'dark';
-  const nextIndex = (presets.indexOf(current) + 1) % presets.length;
-  const next = presets[nextIndex];
-
-  applyTheme({ preset: next });
-  window.electronAPI.setTheme({ preset: next, customBg: null, customFont: null });
-});
-
-document.getElementById('btn-settings').addEventListener('click', () => {
-  window.electronAPI.openSettings();
+// Listen for state updates from main process
+window.electronAPI.onStateUpdate((data) => {
+  // State updates are handled by the native menu directly
+  // This is for potential future use if needed
 });
 
 // Close button

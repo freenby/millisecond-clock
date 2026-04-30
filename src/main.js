@@ -1,5 +1,5 @@
 // src/main.js
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu } = require('electron');
 const path = require('path');
 const Storage = require('./utils/storage');
 const TTS = require('./utils/tts');
@@ -15,12 +15,12 @@ function createWindow() {
   const { width, height, x, y, isAlwaysOnTop } = windowState;
 
   mainWindow = new BrowserWindow({
-    width: width || 500,
-    height: height || 150,
+    width: width || 350,
+    height: height || 80,
     x: x,
     y: y,
-    minWidth: 300,
-    minHeight: 100,
+    minWidth: 200,
+    minHeight: 60,
     frame: false,
     transparent: false,
     alwaysOnTop: isAlwaysOnTop,
@@ -143,6 +143,55 @@ ipcMain.on('open-settings', () => {
 
 ipcMain.on('close-settings', () => {
   if (settingsWindow) settingsWindow.close();
+});
+
+// Handle context menu request from renderer
+ipcMain.on('show-context-menu', (event, { x, y }) => {
+  const windowState = storage.getWindowState();
+  const ttsConfig = storage.getTTSConfig();
+
+  const template = [
+    {
+      label: `置顶 [${windowState.isAlwaysOnTop ? '开' : '关'}]`,
+      click: () => {
+        const newState = !mainWindow.isAlwaysOnTop();
+        mainWindow.setAlwaysOnTop(newState);
+        storage.setWindowState({ ...storage.getWindowState(), isAlwaysOnTop: newState });
+        mainWindow.webContents.send('state-updated', { type: 'top', value: newState });
+      }
+    },
+    {
+      label: `报时 [${ttsConfig.enabled ? '开' : '关'}]`,
+      click: () => {
+        const newConfig = { ...ttsConfig, enabled: !ttsConfig.enabled };
+        storage.setTTSConfig(newConfig);
+        mainWindow.webContents.send('state-updated', { type: 'tts', value: newConfig.enabled });
+      }
+    },
+    {
+      label: '颜色',
+      click: () => {
+        const presets = ['dark', 'green', 'light', 'gradient'];
+        const currentTheme = storage.getTheme();
+        const current = currentTheme.preset || 'dark';
+        const nextIndex = (presets.indexOf(current) + 1) % presets.length;
+        const next = presets[nextIndex];
+        const newTheme = { preset: next, customBg: null, customFont: null };
+        storage.setTheme(newTheme);
+        mainWindow.webContents.send('theme-updated', newTheme);
+      }
+    },
+    { type: 'separator' },
+    {
+      label: '设置',
+      click: () => {
+        ipcMain.emit('open-settings');
+      }
+    }
+  ];
+
+  const menu = Menu.buildFromTemplate(template);
+  menu.popup({ window: mainWindow, x: Math.round(x), y: Math.round(y) });
 });
 
 let hasAnnouncedThisHour = false;
