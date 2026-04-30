@@ -37,6 +37,15 @@ describe('TTS', () => {
     );
   });
 
+  test('speak on Linux uses espeak command', () => {
+    const linuxTTS = new TTS({ exec: mockExec, platform: 'linux' });
+    linuxTTS.speak('测试文本');
+    expect(mockExec).toHaveBeenCalledWith(
+      expect.stringContaining('espeak -v zh'),
+      expect.any(Function)
+    );
+  });
+
   test('announce brief mode', () => {
     tts.announce(14, 0, 'brief');
     expect(mockExec).toHaveBeenCalled();
