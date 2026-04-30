@@ -21,6 +21,10 @@
       grid-template-columns: repeat(2, 1fr);
       gap: 10px;
     }
+    .theme-option:focus-visible {
+      outline: 2px solid var(--font-color);
+      outline-offset: 2px;
+    }
     .theme-option {
       padding: 15px;
       border-radius: 6px;
@@ -83,6 +87,10 @@
     .toggle.active::after {
       left: 22px;
     }
+    .toggle:focus-visible {
+      outline: 2px solid var(--font-color);
+      outline-offset: 2px;
+    }
     .radio-group {
       display: flex;
       gap: 15px;
@@ -100,10 +108,10 @@
     <div class="settings-section">
       <h3>主题选择</h3>
       <div class="theme-grid">
-        <div class="theme-option theme-dark" data-theme="dark">深色</div>
-        <div class="theme-option theme-green" data-theme="green">护眼绿</div>
-        <div class="theme-option theme-light" data-theme="light">浅色</div>
-        <div class="theme-option theme-gradient" data-theme="gradient">渐变</div>
+        <button class="theme-option theme-dark" data-theme="dark">深色</button>
+        <button class="theme-option theme-green" data-theme="green">护眼绿</button>
+        <button class="theme-option theme-light" data-theme="light">浅色</button>
+        <button class="theme-option theme-gradient" data-theme="gradient">渐变</button>
       </div>
     </div>
 
@@ -128,7 +136,7 @@
       <h3>整点报时</h3>
       <div class="toggle-row">
         <label>启用整点报时</label>
-        <div class="toggle" id="tts-toggle"></div>
+        <button type="button" class="toggle" id="tts-toggle" role="switch" aria-checked="false"></button>
       </div>
       <div class="radio-group" style="margin-top: 10px;">
         <div class="radio-option">
