@@ -41,15 +41,38 @@ function applyTheme(theme) {
   body.classList.remove('theme-dark', 'theme-green', 'theme-light', 'theme-gradient');
 
   if (theme.customBg || theme.customFont) {
-    // Custom theme - use inline styles
+    // Custom theme - set all CSS variables
     body.style.background = theme.customBg || '#0d0d0d';
-    body.style.setProperty('--font-color', theme.customFont || '#ffffff');
-    body.style.setProperty('--font-color-sub', getSubColor(theme.customFont));
+    const fontColor = theme.customFont || '#ffffff';
+    body.style.setProperty('--bg-color', theme.customBg || '#0d0d0d');
+    body.style.setProperty('--font-color', fontColor);
+    body.style.setProperty('--font-color-sub', getSubColor(fontColor));
+    body.style.setProperty('--btn-bg', theme.customBg || '#0d0d0d');
+    body.style.setProperty('--btn-border', fontColor);
+    body.style.setProperty('--btn-color', fontColor);
+    body.style.setProperty('--btn-active-bg', adjustBrightness(theme.customBg || '#0d0d0d', 20));
   } else {
-    // Preset theme
-    body.classList.add(`theme-${theme.preset}`);
+    // Preset theme - use CSS class
+    body.classList.add(`theme-${theme.preset || 'dark'}`);
     body.style.background = '';
+    body.style.removeProperty('--bg-color');
+    body.style.removeProperty('--font-color');
+    body.style.removeProperty('--font-color-sub');
+    body.style.removeProperty('--btn-bg');
+    body.style.removeProperty('--btn-border');
+    body.style.removeProperty('--btn-color');
+    body.style.removeProperty('--btn-active-bg');
   }
+}
+
+// Adjust brightness for button active state
+function adjustBrightness(color, amount) {
+  if (!color.startsWith('#')) return color;
+  const hex = color.slice(1);
+  const r = Math.min(255, parseInt(hex.slice(0, 2), 16) + amount);
+  const g = Math.min(255, parseInt(hex.slice(2, 4), 16) + amount);
+  const b = Math.min(255, parseInt(hex.slice(4, 6), 16) + amount);
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
 }
 
 // Handle both hex and rgb formats for sub-color opacity
