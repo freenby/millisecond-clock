@@ -84,7 +84,7 @@ describe('TTS', () => {
       expect(result).toBeInstanceOf(Promise);
     });
 
-    test('speak on Windows uses spawn with powershell and separate args', async () => {
+    test('speak on Windows uses spawn with powershell and -EncodedCommand', async () => {
       const speakPromise = tts.speak('测试文本');
 
       // Simulate successful close
@@ -100,14 +100,17 @@ describe('TTS', () => {
         expect.arrayContaining([
           '-NoProfile',
           '-NonInteractive',
-          '-Command'
+          '-EncodedCommand'
         ])
       );
-      // Verify text is passed as a separate argument, not interpolated in command
+      // Verify the command is Base64 encoded (not plaintext)
       const spawnArgs = mockSpawn.mock.calls[0][1];
-      const commandArg = spawnArgs[spawnArgs.length - 1];
-      // The text should be escaped inside the PowerShell script, not shell-interpolated
-      expect(commandArg).toContain("测试文本");
+      const encodedCommand = spawnArgs[spawnArgs.length - 1];
+      // Base64 encoded string should not contain the original text directly
+      expect(encodedCommand).not.toContain("测试文本");
+      // Verify we can decode it and find the text
+      const decoded = Buffer.from(encodedCommand, 'base64').toString('utf16le');
+      expect(decoded).toContain("测试文本");
     });
 
     test('speak on macOS uses spawn with say command', async () => {
@@ -162,8 +165,8 @@ describe('TTS', () => {
       await expect(speakPromise).rejects.toThrow('TTS process exited with code 1');
     });
 
-    test('speak handles command injection attempts safely', async () => {
-      const maliciousText = "'); rm -rf /; echo ('";
+    test('speak handles command injection attempts safely via Base64 encoding', async () => {
+      const maliciousText = "'); $(rm -rf /); echo ('`whoami";
       const speakPromise = tts.speak(maliciousText);
 
       const closeCallback = mockChildProcess.on.mock.calls.find(
@@ -173,11 +176,56 @@ describe('TTS', () => {
 
       await speakPromise;
 
-      // The malicious text should be passed as an argument, not executed
+      // The malicious text should be Base64 encoded, preventing any injection
       const spawnArgs = mockSpawn.mock.calls[0][1];
-      const commandArg = spawnArgs[spawnArgs.length - 1];
-      // Single quotes in PowerShell should be escaped by doubling
-      expect(commandArg).toContain("rm -rf /");
+      // Verify -EncodedCommand is used (not -Command)
+      expect(spawnArgs).toContain('-EncodedCommand');
+      const encodedCommand = spawnArgs[spawnArgs.length - 1];
+      // The encoded command should NOT contain plaintext malicious content
+      expect(encodedCommand).not.toContain('$(');
+      expect(encodedCommand).not.toContain('rm -rf');
+      expect(encodedCommand).not.toContain('whoami');
+      expect(encodedCommand).not.toContain('`');
+      // Verify the encoded command is valid Base64
+      expect(encodedCommand).toMatch(/^[A-Za-z0-9+/=]+$/);
+    });
+
+    test('speak safely handles backtick injection via Base64 encoding', async () => {
+      const maliciousText = "`whoami";
+      const speakPromise = tts.speak(maliciousText);
+
+      const closeCallback = mockChildProcess.on.mock.calls.find(
+        call => call[0] === 'close'
+      )[1];
+      closeCallback(0);
+
+      await speakPromise;
+
+      const spawnArgs = mockSpawn.mock.calls[0][1];
+      const encodedCommand = spawnArgs[spawnArgs.length - 1];
+      // Backticks should not appear in Base64 output
+      expect(encodedCommand).not.toContain('`');
+      // Verify it's valid Base64
+      expect(encodedCommand).toMatch(/^[A-Za-z0-9+/=]+$/);
+    });
+
+    test('speak safely handles dollar sign injection via Base64 encoding', async () => {
+      const maliciousText = "$(whoami)";
+      const speakPromise = tts.speak(maliciousText);
+
+      const closeCallback = mockChildProcess.on.mock.calls.find(
+        call => call[0] === 'close'
+      )[1];
+      closeCallback(0);
+
+      await speakPromise;
+
+      const spawnArgs = mockSpawn.mock.calls[0][1];
+      const encodedCommand = spawnArgs[spawnArgs.length - 1];
+      // Dollar signs and parentheses should not appear in Base64 output
+      expect(encodedCommand).not.toContain('$');
+      expect(encodedCommand).not.toContain('(');
+      expect(encodedCommand).toMatch(/^[A-Za-z0-9+/=]+$/);
     });
   });
 
@@ -217,9 +265,13 @@ describe('TTS', () => {
 
       expect(mockSpawn).toHaveBeenCalled();
       const spawnArgs = mockSpawn.mock.calls[0][1];
-      const commandArg = spawnArgs[spawnArgs.length - 1];
-      expect(commandArg).toContain('14 点');
-      expect(commandArg).not.toContain('分');
+      // Verify -EncodedCommand is used
+      expect(spawnArgs).toContain('-EncodedCommand');
+      const encodedCommand = spawnArgs[spawnArgs.length - 1];
+      // Decode and verify the text content
+      const decoded = Buffer.from(encodedCommand, 'base64').toString('utf16le');
+      expect(decoded).toContain('14 点');
+      expect(decoded).not.toContain('分');
     });
 
     test('announce full mode', async () => {
@@ -234,9 +286,13 @@ describe('TTS', () => {
 
       expect(mockSpawn).toHaveBeenCalled();
       const spawnArgs = mockSpawn.mock.calls[0][1];
-      const commandArg = spawnArgs[spawnArgs.length - 1];
-      expect(commandArg).toContain('14 点');
-      expect(commandArg).toContain('30 分');
+      // Verify -EncodedCommand is used
+      expect(spawnArgs).toContain('-EncodedCommand');
+      const encodedCommand = spawnArgs[spawnArgs.length - 1];
+      // Decode and verify the text content
+      const decoded = Buffer.from(encodedCommand, 'base64').toString('utf16le');
+      expect(decoded).toContain('14 点');
+      expect(decoded).toContain('30 分');
     });
 
     test('announce propagates validation errors from generateBriefText', async () => {

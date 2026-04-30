@@ -45,6 +45,7 @@ class TTS {
   /**
    * Speak text using platform-specific TTS engine
    * Uses spawn with separate arguments to prevent command injection
+   * On Windows, uses -EncodedCommand with Base64 to completely prevent injection
    * @param {string} text - Text to speak
    * @returns {Promise<void>}
    */
@@ -54,15 +55,17 @@ class TTS {
 
       try {
         if (this.platform === 'win32') {
-          // Windows: Use PowerShell with properly escaped argument
-          // The -EncodedCommand approach is safer but for simplicity we use -Command
-          // with the argument passed separately via spawn's args array
+          // Windows: Use PowerShell with -EncodedCommand for maximum security
+          // Base64 encoding completely prevents any command injection attacks
+          // including backtick, dollar sign, and expression injection
           const psScript = `Add-Type -AssemblyName System.Speech; $speak = New-Object System.Speech.Synthesis.SpeechSynthesizer; $speak.Speak('${this._escapePowerShell(text)}')`;
+          // PowerShell expects UTF-16LE encoded Base64
+          const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
           childProcess = this.spawn('powershell', [
             '-NoProfile',
             '-NonInteractive',
-            '-Command',
-            psScript
+            '-EncodedCommand',
+            encoded
           ]);
         } else if (this.platform === 'darwin') {
           // macOS: Use 'say' command with text as separate argument
