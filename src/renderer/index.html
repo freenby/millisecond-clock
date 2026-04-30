@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>毫秒时钟</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="clock-container">
+    <!-- Drag region for window movement -->
+    <div class="drag-region"></div>
+
+    <!-- Time display -->
+    <div class="time-display">
+      <span class="time-main">00:00:00</span>
+      <span class="time-sub">.00</span>
+    </div>
+
+    <!-- Control buttons -->
+    <div class="controls">
+      <button class="btn" id="btn-top" title="置顶">置顶</button>
+      <button class="btn" id="btn-color" title="颜色">颜色</button>
+      <button class="btn" id="btn-tts" title="报时">报时</button>
+      <button class="btn" id="btn-settings" title="设置">设置</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
