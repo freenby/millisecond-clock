@@ -35,20 +35,32 @@ function createWindow() {
 
   // Save window state on close
   mainWindow.on('close', () => {
-    const bounds = mainWindow.getBounds();
-    storage.setWindowState({
-      width: bounds.width,
-      height: bounds.height,
-      x: bounds.x,
-      y: bounds.y,
-      isAlwaysOnTop: mainWindow.isAlwaysOnTop()
-    });
+    try {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        const bounds = mainWindow.getBounds();
+        storage.setWindowState({
+          width: bounds.width,
+          height: bounds.height,
+          x: bounds.x,
+          y: bounds.y,
+          isAlwaysOnTop: mainWindow.isAlwaysOnTop()
+        });
+      }
+    } catch (e) {
+      // Window already destroyed, ignore
+    }
   });
 
   // Notify renderer on resize
   mainWindow.on('resize', () => {
-    const bounds = mainWindow.getBounds();
-    mainWindow.webContents.send('window-resize', bounds);
+    try {
+      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents) {
+        const bounds = mainWindow.getBounds();
+        mainWindow.webContents.send('window-resize', bounds);
+      }
+    } catch (e) {
+      // Ignore
+    }
   });
 
   return mainWindow;
@@ -61,8 +73,12 @@ ipcMain.on('set-window-state', (event, state) => storage.setWindowState(state));
 ipcMain.handle('get-theme', () => storage.getTheme());
 ipcMain.on('set-theme', (event, theme) => {
   storage.setTheme(theme);
-  if (mainWindow) {
-    mainWindow.webContents.send('theme-updated', theme);
+  try {
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents) {
+      mainWindow.webContents.send('theme-updated', theme);
+    }
+  } catch (e) {
+    // Ignore
   }
 });
 
@@ -70,11 +86,23 @@ ipcMain.handle('get-tts-config', () => storage.getTTSConfig());
 ipcMain.on('set-tts-config', (event, config) => storage.setTTSConfig(config));
 
 ipcMain.on('set-always-on-top', (event, value) => {
-  if (mainWindow) mainWindow.setAlwaysOnTop(value);
+  try {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setAlwaysOnTop(value);
+    }
+  } catch (e) {
+    // Ignore
+  }
 });
 
 ipcMain.on('close-window', () => {
-  if (mainWindow) mainWindow.close();
+  try {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.close();
+    }
+  } catch (e) {
+    // Ignore
+  }
 });
 
 ipcMain.on('speak', (event, text) => {
@@ -103,8 +131,12 @@ ipcMain.on('open-settings', () => {
   settingsWindow.loadFile(path.join(__dirname, 'renderer', 'settings.html'));
   settingsWindow.on('closed', () => {
     settingsWindow = null;
-    if (mainWindow) {
-      mainWindow.webContents.send('theme-updated', storage.getTheme());
+    try {
+      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents) {
+        mainWindow.webContents.send('theme-updated', storage.getTheme());
+      }
+    } catch (e) {
+      // Ignore
     }
   });
 });
@@ -139,8 +171,12 @@ function startHourCheck() {
         tts.announce(currentHour, 0, ttsConfig.mode).catch(err => console.error('TTS error:', err));
       }
 
-      if (mainWindow) {
-        mainWindow.webContents.send('hour-change', currentHour);
+      try {
+        if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents) {
+          mainWindow.webContents.send('hour-change', currentHour);
+        }
+      } catch (e) {
+        // Ignore
       }
     }
   }, 1000);
